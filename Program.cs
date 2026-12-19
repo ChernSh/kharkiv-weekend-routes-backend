@@ -52,7 +52,11 @@ namespace kharkiv_weekend_routes_backend
 
             WebApplication app = builder.Build();
 
-            app.UseHttpsRedirection();
+            if (!app.Environment.IsDevelopment())
+            {
+                app.UseHttpsRedirection();
+            }
+
             app.UseCors("Frontend");
             app.UseAuthentication();
             app.UseAuthorization();

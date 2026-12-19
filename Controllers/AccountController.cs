@@ -7,6 +7,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
 using System.IdentityModel.Tokens.Jwt;
 using System.Security.Claims;
+using System.Security.Cryptography;
 using System.Text;
 
 namespace kharkiv_weekend_routes_backend.Controllers
@@ -69,6 +70,47 @@ namespace kharkiv_weekend_routes_backend.Controllers
             return BuildAuthResult(user);
         }
 
+        [HttpPost("refresh")]
+        public async Task<AuthResultModel> Refresh(RefreshRequestModel model)
+        {
+            if (string.IsNullOrWhiteSpace(model.RefreshToken))
+            {
+                throw new UnauthorizedAccessException("Refresh token is required.");
+            }
+
+            User? user = await _context.Users
+                .FirstOrDefaultAsync(u => u.RefreshToken == model.RefreshToken);
+
+            if (user is null || user.RefreshTokenExpiresAt is null || user.RefreshTokenExpiresAt <= DateTime.UtcNow)
+            {
+                throw new UnauthorizedAccessException("Invalid or expired refresh token.");
+            }
+
+            AssignRefreshToken(user);
+            await _context.SaveChangesAsync();
+
+            return BuildAuthResult(user);
+        }
+
+        [Authorize]
+        [HttpPost("logout")]
+        public async Task<object> Logout()
+        {
+            string? idValue = User.FindFirst("sub")?.Value;
+            if (int.TryParse(idValue, out int userId))
+            {
+                User? user = await _context.Users.FirstOrDefaultAsync(u => u.Id == userId);
+                if (user is not null)
+                {
+                    user.RefreshToken = null;
+                    user.RefreshTokenExpiresAt = null;
+                    await _context.SaveChangesAsync();
+                }
+            }
+
+            return new { message = "Logged out." };
+        }
+
         [Authorize]
         [HttpGet("me")]
         public object Me()
@@ -79,6 +121,14 @@ namespace kharkiv_weekend_routes_backend.Controllers
             string? role = User.FindFirst("role")?.Value;
 
             return new { id, email, name, role };
+        }
+
+        private void AssignRefreshToken(User user)
+        {
+            int refreshDays = int.TryParse(_config["Jwt:RefreshTokenDays"], out int days) ? days : 7;
+            byte[] bytes = RandomNumberGenerator.GetBytes(64);
+            user.RefreshToken = Convert.ToBase64String(bytes);
+            user.RefreshTokenExpiresAt = DateTime.UtcNow.AddDays(refreshDays);
         }
 
         private AuthResultModel BuildAuthResult(User user)
