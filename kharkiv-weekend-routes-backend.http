@@ -1,0 +1,6 @@
+@kharkiv_weekend_routes_backend_HostAddress = http://localhost:5133
+
+GET {{kharkiv_weekend_routes_backend_HostAddress}}/weatherforecast/
+Accept: application/json
+
+###
