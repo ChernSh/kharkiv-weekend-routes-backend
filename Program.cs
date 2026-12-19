@@ -45,7 +45,7 @@ namespace kharkiv_weekend_routes_backend
             builder.Services.AddCors(options =>
             {
                 options.AddPolicy("Frontend", policy =>
-                    policy.WithOrigins("http://localhost:5173", "http://localhost:3000")
+                    policy.WithOrigins("http://localhost:1234", "https://localhost:1234")
                         .AllowAnyHeader()
                         .AllowAnyMethod());
             });
