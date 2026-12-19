@@ -22,6 +22,66 @@ namespace kharkiv_weekend_routes_backend.Migrations
 
             SqlServerModelBuilderExtensions.UseIdentityColumns(modelBuilder);
 
+            modelBuilder.Entity("kharkiv_weekend_routes_backend.Models.FavoriteRoute", b =>
+                {
+                    b.Property<int>("UserId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("RouteId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.HasKey("UserId", "RouteId");
+
+                    b.HasIndex("RouteId");
+
+                    b.ToTable("FavoriteRoutes");
+                });
+
+            modelBuilder.Entity("kharkiv_weekend_routes_backend.Models.RouteItem", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("CoverImageUrl")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("Description")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("Difficulty")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<double>("DistanceKm")
+                        .HasColumnType("float");
+
+                    b.Property<string>("District")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<int>("DurationMinutes")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Summary")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("Routes");
+                });
+
             modelBuilder.Entity("kharkiv_weekend_routes_backend.Models.User", b =>
                 {
                     b.Property<int>("Id")
@@ -61,6 +121,30 @@ namespace kharkiv_weekend_routes_backend.Migrations
                         .IsUnique();
 
                     b.ToTable("Users");
+                });
+
+            modelBuilder.Entity("kharkiv_weekend_routes_backend.Models.FavoriteRoute", b =>
+                {
+                    b.HasOne("kharkiv_weekend_routes_backend.Models.RouteItem", "Route")
+                        .WithMany("FavoriteRoutes")
+                        .HasForeignKey("RouteId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("kharkiv_weekend_routes_backend.Models.User", "User")
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Route");
+
+                    b.Navigation("User");
+                });
+
+            modelBuilder.Entity("kharkiv_weekend_routes_backend.Models.RouteItem", b =>
+                {
+                    b.Navigation("FavoriteRoutes");
                 });
 #pragma warning restore 612, 618
         }

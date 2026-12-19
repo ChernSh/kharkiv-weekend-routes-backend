@@ -57,6 +57,39 @@ namespace kharkiv_weekend_routes_backend
                 app.UseHttpsRedirection();
             }
 
+            app.Use(async (context, next) =>
+            {
+                try
+                {
+                    await next();
+                }
+                catch (KeyNotFoundException ex)
+                {
+                    context.Response.StatusCode = 404;
+                    await context.Response.WriteAsJsonAsync(new { error = ex.Message });
+                }
+                catch (UnauthorizedAccessException ex)
+                {
+                    context.Response.StatusCode = 401;
+                    await context.Response.WriteAsJsonAsync(new { error = ex.Message });
+                }
+                catch (InvalidOperationException ex)
+                {
+                    context.Response.StatusCode = ex.Message.Contains("already exists", StringComparison.OrdinalIgnoreCase) ? 409 : 400;
+                    await context.Response.WriteAsJsonAsync(new { error = ex.Message });
+                }
+                catch (ArgumentException ex)
+                {
+                    context.Response.StatusCode = 400;
+                    await context.Response.WriteAsJsonAsync(new { error = ex.Message });
+                }
+                catch (Exception)
+                {
+                    context.Response.StatusCode = 500;
+                    await context.Response.WriteAsJsonAsync(new { error = "Internal server error." });
+                }
+            });
+
             app.UseCors("Frontend");
             app.UseAuthentication();
             app.UseAuthorization();
