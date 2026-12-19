@@ -1,12 +1,122 @@
-﻿using Microsoft.AspNetCore.Mvc;
+﻿using kharkiv_weekend_routes_backend.DBContext;
+using kharkiv_weekend_routes_backend.Models;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.IdentityModel.Tokens;
+using System.IdentityModel.Tokens.Jwt;
+using System.Security.Claims;
+using System.Text;
 
 namespace kharkiv_weekend_routes_backend.Controllers
 {
-    public class AccountController : Controller
+    [ApiController]
+    [Route("api/[controller]")]
+    public class AccountController : ControllerBase
     {
-        public IActionResult Index()
+        private readonly AppDbContext _context;
+        private readonly IConfiguration _config;
+        private readonly PasswordHasher<User> _hasher = new();
+
+        public AccountController(AppDbContext context, IConfiguration config)
         {
-            return View();
+            _context = context;
+            _config = config;
+        }
+
+        [HttpPost("register")]
+        public async Task<AuthResultModel> Register(RegisterModel model)
+        {
+            string email = model.Email.Trim().ToLower();
+
+            if (await _context.Users.AnyAsync(u => u.Email == email))
+            {
+                throw new InvalidOperationException("Email already exists.");
+            }
+
+            User user = new()
+            {
+                Email = email,
+                DisplayName = model.DisplayName.Trim(),
+                Role = "User"
+            };
+            user.PasswordHash = _hasher.HashPassword(user, model.Password);
+
+            _context.Users.Add(user);
+            await _context.SaveChangesAsync();
+
+            return BuildAuthResult(user);
+        }
+
+        [HttpPost("login")]
+        public async Task<AuthResultModel> Login(LoginModel model)
+        {
+            string email = model.Email.Trim().ToLower();
+            User? user = await _context.Users.FirstOrDefaultAsync(u => u.Email == email);
+
+            if (user is null)
+            {
+                throw new UnauthorizedAccessException("Invalid email or password.");
+            }
+
+            PasswordVerificationResult check = _hasher.VerifyHashedPassword(user, user.PasswordHash, model.Password);
+            if (check == PasswordVerificationResult.Failed)
+            {
+                throw new UnauthorizedAccessException("Invalid email or password.");
+            }
+
+            return BuildAuthResult(user);
+        }
+
+        [Authorize]
+        [HttpGet("me")]
+        public object Me()
+        {
+            string? id = User.FindFirst("sub")?.Value;
+            string? email = User.FindFirst("email")?.Value;
+            string? name = User.FindFirst("name")?.Value;
+            string? role = User.FindFirst("role")?.Value;
+
+            return new { id, email, name, role };
+        }
+
+        private AuthResultModel BuildAuthResult(User user)
+        {
+            string jwtKey = _config["Jwt:Key"] ?? throw new InvalidOperationException("Jwt:Key is not configured.");
+            string issuer = _config["Jwt:Issuer"] ?? "KharkivRoutesApi";
+            string audience = _config["Jwt:Audience"] ?? "KharkivRoutesClient";
+            int expiresHours = int.TryParse(_config["Jwt:ExpiresHours"], out int hours) ? hours : 2;
+
+            DateTime expiresAt = DateTime.UtcNow.AddHours(expiresHours);
+
+            Claim[] claims =
+            [
+                new("sub", user.Id.ToString()),
+                new("email", user.Email),
+                new("name", user.DisplayName),
+                new("role", user.Role)
+            ];
+
+            SymmetricSecurityKey key = new(Encoding.UTF8.GetBytes(jwtKey));
+            SigningCredentials credentials = new(key, SecurityAlgorithms.HmacSha256);
+
+            JwtSecurityToken token = new(
+                issuer: issuer,
+                audience: audience,
+                claims: claims,
+                expires: expiresAt,
+                signingCredentials: credentials
+            );
+
+            return new AuthResultModel
+            {
+                Token = new JwtSecurityTokenHandler().WriteToken(token),
+                ExpiresAt = expiresAt,
+                Email = user.Email,
+                DisplayName = user.DisplayName,
+                Role = user.Role
+            };
         }
     }
 }
