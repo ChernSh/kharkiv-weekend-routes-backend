@@ -73,6 +73,11 @@ namespace kharkiv_weekend_routes_backend
                     context.Response.StatusCode = 401;
                     await context.Response.WriteAsJsonAsync(new { error = ex.Message });
                 }
+                catch (InvalidOperationException ex) when (ex.Message.StartsWith("Forbidden:", StringComparison.Ordinal))
+                {
+                    context.Response.StatusCode = 403;
+                    await context.Response.WriteAsJsonAsync(new { error = ex.Message });
+                }
                 catch (InvalidOperationException ex)
                 {
                     context.Response.StatusCode = ex.Message.Contains("already exists", StringComparison.OrdinalIgnoreCase) ? 409 : 400;

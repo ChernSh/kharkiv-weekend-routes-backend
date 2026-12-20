@@ -113,14 +113,21 @@ namespace kharkiv_weekend_routes_backend.Controllers
 
         [Authorize]
         [HttpGet("me")]
-        public object Me()
+        public async Task<object> Me()
         {
-            string? id = User.FindFirst("sub")?.Value;
-            string? email = User.FindFirst("email")?.Value;
-            string? name = User.FindFirst("name")?.Value;
-            string? role = User.FindFirst("role")?.Value;
+            string? sub = User.FindFirst("sub")?.Value;
+            if (!int.TryParse(sub, out int userId))
+            {
+                throw new UnauthorizedAccessException("Invalid token.");
+            }
 
-            return new { id, email, name, role };
+            User? user = await _context.Users.FirstOrDefaultAsync(u => u.Id == userId);
+            if (user is null)
+            {
+                throw new KeyNotFoundException("User not found.");
+            }
+
+            return new { id = user.Id, email = user.Email, name = user.DisplayName, role = user.Role };
         }
 
         private void AssignRefreshToken(User user)
