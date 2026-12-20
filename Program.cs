@@ -95,6 +95,8 @@ namespace kharkiv_weekend_routes_backend
                 }
             });
 
+            app.UseStaticFiles();
+
             app.UseCors("Frontend");
             app.UseAuthentication();
             app.UseAuthorization();

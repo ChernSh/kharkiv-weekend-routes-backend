@@ -173,6 +173,60 @@ namespace kharkiv_weekend_routes_backend.Controllers
         }
 
         [Authorize]
+        [HttpPost("avatar")]
+        public async Task<object> UploadAvatar(IFormFile file)
+        {
+            if (file is null || file.Length == 0)
+            {
+                throw new ArgumentException("File is required.");
+            }
+
+            if (file.Length > 2 * 1024 * 1024)
+            {
+                throw new ArgumentException("Max file size is 2 MB.");
+            }
+
+            string ext = Path.GetExtension(file.FileName).ToLowerInvariant();
+            if (ext is not (".jpg" or ".jpeg" or ".png" or ".webp"))
+            {
+                throw new ArgumentException("Unsupported image format.");
+            }
+
+            int userId = GetRequiredUserId();
+            User? user = await _context.Users.FirstOrDefaultAsync(u => u.Id == userId);
+            if (user is null)
+            {
+                throw new KeyNotFoundException("User not found.");
+            }
+
+            string root = Directory.GetCurrentDirectory();
+            string dir = Path.Combine(root, "wwwroot", "avatars");
+            Directory.CreateDirectory(dir);
+
+            if (!string.IsNullOrWhiteSpace(user.AvatarUrl) && user.AvatarUrl.StartsWith("/avatars/", StringComparison.OrdinalIgnoreCase))
+            {
+                string oldFileName = Path.GetFileName(user.AvatarUrl);
+                string oldFullPath = Path.Combine(dir, oldFileName);
+                if (System.IO.File.Exists(oldFullPath))
+                {
+                    System.IO.File.Delete(oldFullPath);
+                }
+            }
+
+            string fileName = $"{userId}_{Guid.NewGuid():N}{ext}";
+            string fullPath = Path.Combine(dir, fileName);
+
+            await using FileStream stream = new(fullPath, FileMode.Create);
+            await file.CopyToAsync(stream);
+
+            user.AvatarUrl = $"/avatars/{fileName}";
+            await _context.SaveChangesAsync();
+
+            return new { avatarUrl = user.AvatarUrl };
+        }
+
+
+        [Authorize]
         [HttpGet("my-routes")]
         public async Task<object> MyRoutes()
         {
