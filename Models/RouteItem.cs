@@ -11,6 +11,7 @@
         public int DurationMinutes { get; set; }
         public double DistanceKm { get; set; }
         public string? CoverImageUrl { get; set; }
+        public int CreatedByUserId { get; set; }
         public List<FavoriteRoute> FavoriteRoutes { get; set; } = [];
     }
 }
