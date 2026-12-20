@@ -108,6 +108,54 @@ namespace kharkiv_weekend_routes_backend.Controllers
         }
 
         [Authorize]
+        [HttpPost]
+        public async Task<IActionResult>Create(RouteInput model)
+        {
+            RouteItem route = new() { CreatedByUserId = GetRequiredUserId() };
+            ApplyInput(route, model);
+            _context.Routes.Add(route);
+            await _context.SaveChangesAsync();
+            return CreatedAtAction(nameof(GetById), new { id = route.Id }, new { route.Id });
+
+        }
+
+        [Authorize]
+        [HttpPut("{id:int}")]
+        public async Task <IActionResult> Update(int id, RouteInput model)
+        {
+            RouteItem? route = await _context.Routes.FirstOrDefaultAsync(r => r.Id == id);
+            if (route is null)
+            {
+                throw new KeyNotFoundException("Route not found.");
+            }
+            if (!CanModify(route))
+            {
+                return StatusCode(StatusCodes.Status403Forbidden, new { error = "You are not authorized to modify this route." });
+            }
+            ApplyInput(route, model);
+            await _context.SaveChangesAsync();
+            return NoContent();
+        }
+
+        [Authorize]
+        [HttpDelete("{id:int}")]
+        public async Task<IActionResult> Delete(int id)
+        {
+            RouteItem? route = await _context.Routes.FirstOrDefaultAsync(r => r.Id == id);
+            if (route is null)
+            {
+                throw new KeyNotFoundException("Route not found.");
+            }
+            if (!CanModify(route))
+            {
+                return StatusCode(StatusCodes.Status403Forbidden, new { error = "You are not authorized to modify this route." });
+            }
+            _context.Routes.Remove(route);
+            await _context.SaveChangesAsync();
+            return NoContent();
+        }
+
+        [Authorize]
         [HttpGet("favorites")]
         public async Task<object> GetFavorites()
         {
@@ -183,6 +231,20 @@ namespace kharkiv_weekend_routes_backend.Controllers
         {
             string? value = User.FindFirst("sub")?.Value;
             return int.TryParse(value, out int id) ? id : null;
+        }
+        private bool IsAdmin() => User.FindFirst("role")?.Value == "Admin";
+        private bool CanModify(RouteItem route) => IsAdmin() || route.CreatedByUserId == GetRequiredUserId();
+
+        private static void ApplyInput(RouteItem route, RouteInput model)
+        {
+            route.Title = model.Title.Trim();
+            route.Summary = model.Summary.Trim();
+            route.Description = model.Description.Trim();
+            route.District = model.District.Trim();
+            route.Difficulty = model.Difficulty;
+            route.DurationMinutes = model.DurationMinutes;
+            route.DistanceKm = model.DistanceKm;
+            route.CoverImageUrl = string.IsNullOrWhiteSpace(model.CoverImageUrl) ? null : model.CoverImageUrl.Trim();
         }
 
         private int GetRequiredUserId()
