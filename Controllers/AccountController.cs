@@ -115,11 +115,35 @@ namespace kharkiv_weekend_routes_backend.Controllers
         [HttpGet("me")]
         public async Task<object> Me()
         {
-            string? sub = User.FindFirst("sub")?.Value;
-            if (!int.TryParse(sub, out int userId))
+            int userId = GetRequiredUserId();
+            User? user = await _context.Users.FirstOrDefaultAsync(u => u.Id == userId);
+            if (user is null)
             {
-                throw new UnauthorizedAccessException("Invalid token.");
+                throw new KeyNotFoundException("User not found.");
             }
+
+            int createdRoutesCount = await _context.Routes.CountAsync(r => r.CreatedByUserId == userId);
+            int favoritesCount = await _context.FavoriteRoutes.CountAsync(f => f.UserId == userId);
+
+            return new
+            {
+                id = user.Id,
+                email = user.Email,
+                name = user.DisplayName,
+                role = user.Role,
+                bio = user.Bio,
+                avatarUrl = user.AvatarUrl,
+                createdAt = user.CreatedAt,
+                createdRoutesCount,
+                favoritesCount
+            };
+        }
+
+        [Authorize]
+        [HttpPut("me")]
+        public async Task<object> UpdateProfile([FromBody] User input)
+        {
+            int userId = GetRequiredUserId();
 
             User? user = await _context.Users.FirstOrDefaultAsync(u => u.Id == userId);
             if (user is null)
@@ -127,7 +151,80 @@ namespace kharkiv_weekend_routes_backend.Controllers
                 throw new KeyNotFoundException("User not found.");
             }
 
-            return new { id = user.Id, email = user.Email, name = user.DisplayName, role = user.Role };
+            if (!string.IsNullOrWhiteSpace(input.DisplayName))
+            {
+                user.DisplayName = input.DisplayName.Trim();
+            }
+
+            user.Bio = string.IsNullOrWhiteSpace(input.Bio) ? null : input.Bio.Trim();
+            user.AvatarUrl = string.IsNullOrWhiteSpace(input.AvatarUrl) ? null : input.AvatarUrl.Trim();
+
+            await _context.SaveChangesAsync();
+
+            return new
+            {
+                id = user.Id,
+                email = user.Email,
+                name = user.DisplayName,
+                role = user.Role,
+                bio = user.Bio,
+                avatarUrl = user.AvatarUrl
+            };
+        }
+
+        [Authorize]
+        [HttpGet("my-routes")]
+        public async Task<object> MyRoutes()
+        {
+            int userId = GetRequiredUserId();
+
+            return await _context.Routes
+                .Where(r => r.CreatedByUserId == userId)
+                .OrderByDescending(r => r.Id)
+                .Select(r => new
+                {
+                    r.Id,
+                    r.Title,
+                    r.Summary,
+                    r.District,
+                    r.Difficulty,
+                    r.DurationMinutes,
+                    r.DistanceKm,
+                    r.CoverImageUrl
+                })
+                .ToListAsync();
+        }
+
+        [Authorize]
+        [HttpPost("change-password")]
+        public async Task<object> ChangePassword([FromBody] ChangePasswordRequest body)
+        {
+            int userId = GetRequiredUserId();
+
+            User? user = await _context.Users.FirstOrDefaultAsync(u => u.Id == userId);
+            if (user is null)
+            {
+                throw new KeyNotFoundException("User not found.");
+            }
+
+            if (string.IsNullOrWhiteSpace(body.CurrentPassword) || string.IsNullOrWhiteSpace(body.NewPassword))
+            {
+                throw new ArgumentException("Current and new passwords are required.");
+            }
+
+            PasswordVerificationResult check = _hasher.VerifyHashedPassword(user, user.PasswordHash, body.CurrentPassword);
+            if (check == PasswordVerificationResult.Failed)
+            {
+                throw new UnauthorizedAccessException("Current password is incorrect.");
+            }
+
+            user.PasswordHash = _hasher.HashPassword(user, body.NewPassword);
+            user.RefreshToken = null;
+            user.RefreshTokenExpiresAt = null;
+
+            await _context.SaveChangesAsync();
+
+            return new { changed = true };
         }
 
         private void AssignRefreshToken(User user)
@@ -174,6 +271,23 @@ namespace kharkiv_weekend_routes_backend.Controllers
                 DisplayName = user.DisplayName,
                 Role = user.Role
             };
+        }
+
+        private int GetRequiredUserId()
+        {
+            string? sub = User.FindFirst("sub")?.Value;
+            if (!int.TryParse(sub, out int userId))
+            {
+                throw new UnauthorizedAccessException("Invalid token.");
+            }
+
+            return userId;
+        }
+
+        public class ChangePasswordRequest
+        {
+            public string CurrentPassword { get; set; } = string.Empty;
+            public string NewPassword { get; set; } = string.Empty;
         }
     }
 }
