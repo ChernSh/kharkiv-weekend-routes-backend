@@ -1,9 +1,9 @@
-using System.Text;
 using kharkiv_weekend_routes_backend.DBContext;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
-
+using System.IdentityModel.Tokens.Jwt;
+using System.Text;
 namespace kharkiv_weekend_routes_backend
 {
     public class Program
@@ -28,6 +28,7 @@ namespace kharkiv_weekend_routes_backend
             builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
                 .AddJwtBearer(options =>
                 {
+                    options.MapInboundClaims = false;
                     options.TokenValidationParameters = new TokenValidationParameters
                     {
                         ValidateIssuer = true,
@@ -49,6 +50,8 @@ namespace kharkiv_weekend_routes_backend
                         .AllowAnyHeader()
                         .AllowAnyMethod());
             });
+
+            JwtSecurityTokenHandler.DefaultInboundClaimTypeMap.Clear();
 
             WebApplication app = builder.Build();
 
